@@ -174,6 +174,25 @@ def telemetry_entry_size(dictionary: Dictionaries, channel: ChTemplate) -> int:
     return full_size
 
 
+def validate_tlm_buffer_max_size(
+    dictionary: Dictionaries, channels: dict[int, list[ChTemplate]]
+):
+    # Flight software allocates FW_TLM_BUFFER_MAX_SIZE-byte buffers to hold arbitrary channel
+    # values, so every channel's serialized value (string channels include the length prefix) must
+    # fit
+    constant_name = "FW_TLM_BUFFER_MAX_SIZE"
+    max_size = get_constant(dictionary, constant_name)
+    for component_channels in channels.values():
+        for channel in component_channels:
+            size = get_type_size(dictionary, type_obj=channel.ch_type_obj())
+            if size > max_size:
+                sys.exit(
+                    f"ERROR: Channel {channel.get_full_name()} has size {size} bytes which is larger "
+                    f"than {constant_name} ({max_size} bytes), raise the value of {constant_name} "
+                    f"or reduce the size of the channel"
+                )
+
+
 def validate_tlm_gds_chan_config(
     dictionary: Dictionaries, channels: dict[int, list[ChTemplate]]
 ):
@@ -275,6 +294,9 @@ def main(args: argparse.Namespace):
 
     # Count the total number of components, accounting for any gaps in component IDs
     component_count = list(channels.keys())[-1] + 1 if channels else 0
+
+    # Validate that every channel value fits in FW_TLM_BUFFER_MAX_SIZE
+    validate_tlm_buffer_max_size(dictionary, channels)
 
     # Validate that the TlmGdsChan configuration can fit the channels
     validate_tlm_gds_chan_config(dictionary, channels)
