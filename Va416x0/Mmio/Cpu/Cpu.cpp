@@ -86,6 +86,22 @@ void delay_cycles(U32 cycles) {
     );
 }
 
+void enable_cycle_counter() {
+    constexpr U32 DEMCR_ADDR = 0xE000EDFC;
+    constexpr U32 DEMCR_TRCENA = 1U << 24;
+    constexpr U32 DWT_CTRL_ADDR = 0xE0001000;
+    constexpr U32 DWT_CTRL_CYCCNTENA = 1U << 0;
+    volatile U32* demcr = reinterpret_cast<volatile U32*>(DEMCR_ADDR);
+    volatile U32* dwtCtrl = reinterpret_cast<volatile U32*>(DWT_CTRL_ADDR);
+    *demcr |= DEMCR_TRCENA;
+    *dwtCtrl |= DWT_CTRL_CYCCNTENA;
+}
+
+U32 read_cycle_counter() {
+    constexpr U32 DWT_CYCCNT_ADDR = 0xE0001004;
+    return *reinterpret_cast<volatile U32*>(DWT_CYCCNT_ADDR);
+}
+
 [[noreturn]]
 void jump_application(U32 initial_sp, U32 reset_handler) {
     // Must be one asm block bc once MSP changes, any stack access would read the new stack instead of ours.

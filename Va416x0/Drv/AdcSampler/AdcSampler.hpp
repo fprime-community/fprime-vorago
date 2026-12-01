@@ -127,6 +127,12 @@ class AdcSampler final : public AdcSamplerComponentBase {
     std::atomic<U32> m_readErrors;
     //! Number of rejected startRead calls
     std::atomic<U32> m_rejectedStartReads;
+    //! Cycle counter value when the current request list was started
+    U32 m_listStartCycles;
+    //! Cycles taken by the most recently completed request list (written in the ADC ISR)
+    std::atomic<U32> m_lastListCycles;
+    //! Whether the AdcDelayConfig event has been emitted
+    bool m_delayEventSent;
     //! Delay (in CPU cycles) after the MUX is enabled or disabled
     U32 m_muxEnaDisDelay;
     //! Last request which used a MUX

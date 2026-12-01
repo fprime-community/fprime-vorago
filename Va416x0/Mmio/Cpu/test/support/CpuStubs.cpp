@@ -124,6 +124,12 @@ void delay_cycles(U32 n) {
     delay_history.push(entry);
 }
 
+void enable_cycle_counter() {}
+
+U32 read_cycle_counter() {
+    return 0;
+}
+
 // ============================================================================
 // TestSupport Namespace
 // ============================================================================

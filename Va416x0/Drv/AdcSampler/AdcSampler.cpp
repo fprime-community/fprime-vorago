@@ -24,6 +24,7 @@
 #include "Va416x0/Mmio/Adc/Adc.hpp"
 #include "Va416x0/Mmio/Amba/Amba.hpp"
 #include "Va416x0/Mmio/ClkTree/ClkTree.hpp"
+#include "Va416x0/Mmio/Cpu/Cpu.hpp"
 #include "Va416x0/Mmio/Gpio/Pin.hpp"
 #include "Va416x0/Mmio/Gpio/Port.hpp"
 #include "Va416x0/Mmio/IrqRouter/IrqRouter.hpp"
@@ -90,6 +91,9 @@ AdcSampler::AdcSampler(const char* const compName)
       m_curRequest(0),
       m_numReads(0),
       m_adcDelayTicks(0),
+      m_listStartCycles(0),
+      m_lastListCycles(0),
+      m_delayEventSent(false),
       m_readErrors(0),
       m_rejectedStartReads(0) {
     for (U32 i = 0; i < Va416x0Mmio::Gpio::NUM_PORTS; i++) {
@@ -101,6 +105,9 @@ AdcSampler::AdcSampler(const char* const compName)
 void AdcSampler::configure(const AdcConfig& config) {
     FW_ASSERT(this->m_config == nullptr);
     this->m_config = &config;
+
+    // Used to measure how long a request list takes to collect
+    Va416x0Mmio::Cpu::enable_cycle_counter();
 
     // Set up the timer used for the ADC delay
     Va416x0Mmio::SysConfig::set_clk_enabled(config.timer, true);
@@ -227,6 +234,7 @@ void AdcSampler::adcIrq_handler(FwIndexType portNum) {
         this->startReadInner();
     } else {
         FW_ASSERT(this->m_requestIndex.load() == this->m_numReads, this->m_requestIndex.load(), this->m_numReads);
+        this->m_lastListCycles.store(Va416x0Mmio::Cpu::read_cycle_counter() - this->m_listStartCycles);
     }
 }
 
@@ -263,6 +271,7 @@ bool AdcSampler::startRead_handler(FwIndexType portNum,
     this->m_numReads = numReads;
     this->m_requestIndex.store(0);
     this->m_dataIndex = 0;
+    this->m_listStartCycles = Va416x0Mmio::Cpu::read_cycle_counter();
     // FIXME: There's a potential issue here if we get a spurious interrupt before the call to startReadInner
     this->startReadInner();
 
@@ -374,6 +383,14 @@ void AdcSampler::reportTlm_handler(FwIndexType portNum, U32 context) {
     // Telemetry is written here rather than in adcIrq_handler since this is not called from an ISR
     this->tlmWrite_NumReadErrors(this->m_readErrors.load());
     this->tlmWrite_NumRejectedStartReads(this->m_rejectedStartReads.load());
+    this->tlmWrite_RequestListCycles(this->m_lastListCycles.load());
+
+    // Events are emitted here rather than in configure() since configure() runs before the
+    // component is fully wired up
+    if (!this->m_delayEventSent && this->m_config != nullptr) {
+        this->m_delayEventSent = true;
+        this->log_ACTIVITY_LO_AdcDelayConfig(this->m_config->timer.get_timer_peripheral_index(), this->m_adcDelayTicks);
+    }
 }
 
 }  // namespace Va416x0

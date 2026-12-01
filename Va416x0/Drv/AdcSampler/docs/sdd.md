@@ -117,9 +117,13 @@ Advantages:
 
 ## Ports, Commands, Events, Telemetry, and Parameters
 
-Refer to [AdcSampler.fpp](../AdcSampler.fpp). The component has no commands, events or parameters.
+Refer to [AdcSampler.fpp](../AdcSampler.fpp). The component has no commands or parameters.
 
-The `NumReadErrors` and `NumRejectedStartReads` telemetry channels are written when the `reportTlm` schedule port is invoked (by a rate group handler).
+The `NumReadErrors`, `NumRejectedStartReads` and `RequestListCycles` telemetry channels are written when the `reportTlm` schedule port is invoked (by a rate group handler).
+
+`RequestListCycles` is the number of CPU clock cycles the most recently completed request list took to collect, measured with the DWT cycle counter from the start of `startRead` until the last request's ADC done interrupt has been handled (it is 0 until a list completes). The counter wraps at 2^32 cycles, which is far longer than any request list.
+
+The `AdcDelayConfig` event reports the timer peripheral index used for the ADC sampling delay and the delay in timer ticks (`m_adcDelayTicks`). It is emitted once, the first time `reportTlm` is invoked after `configure`, because events cannot be logged until the component is wired up.
 
 ## Unit Tests
 Tests in [test/ut](../test/ut) cover MUX enable/address setup, and with the simulated ADC registers: successful single-channel (summed) and sweep reads; failed reads (sample count mismatch, ADC busy) reporting `ADC_READ_ERROR_VALUE`; a failed request followed by a good one; `startRead` rejected while busy (same and different buffer) and with zero reads; and the `NumReadErrors`/`NumRejectedStartReads` counts.

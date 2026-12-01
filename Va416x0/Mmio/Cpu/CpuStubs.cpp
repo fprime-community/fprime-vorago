@@ -54,6 +54,12 @@ void restore_interrupts(U32 primask) {}
 
 void delay_cycles(U32 num_cycles_delay) {}
 
+void enable_cycle_counter() {}
+
+U32 read_cycle_counter() {
+    return 0;
+}
+
 void jump_application(U32 initial_sp, U32 reset_handler) {
     notSupported();
 }

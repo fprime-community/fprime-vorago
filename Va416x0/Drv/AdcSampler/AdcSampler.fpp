@@ -49,5 +49,22 @@ module Va416x0 {
         @ Number of startRead calls that were rejected (zero reads requested or a read already in progress)
         telemetry NumRejectedStartReads: U32
 
+        @ Number of CPU clock cycles taken to collect all of the requests in the most recently completed request list
+        @ (from startRead until the last request's ADC done interrupt has been handled)
+        telemetry RequestListCycles: U32
+
+        @ Port for sending events to downlink
+        event port logOut
+
+        @ Port for sending textual representation of events
+        text event port logTextOut
+
+        @ Reports the timer used for the ADC sampling delay and the delay length in timer ticks
+        @ (emitted once, the first time telemetry is reported after configuration)
+        event AdcDelayConfig(timerId: U32, delayTicks: U32) \
+            severity activity low \
+            id 0x00 \
+            format "ADC delay timer {} configured with delay of {} ticks"
+
     }
 }

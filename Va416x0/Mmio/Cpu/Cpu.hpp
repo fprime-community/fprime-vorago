@@ -41,6 +41,13 @@ void restore_interrupts(U32 primask);
 // Delay a given number of cycles. This is accurate to within 1 cycle of the given number
 void delay_cycles(U32 cycles);
 
+// Enable the free-running DWT cycle counter (counts CPU clock cycles). Safe to call repeatedly.
+void enable_cycle_counter();
+
+// Read the DWT cycle counter. Wraps at 2^32, so differences should be computed with unsigned
+// subtraction. Only meaningful after enable_cycle_counter() has been called.
+U32 read_cycle_counter();
+
 // Used for bootloaders to jump to application space.
 // Switch to a new stack and branch to an application image's reset handler.
 [[noreturn]] void jump_application(U32 initial_sp, U32 reset_handler);
