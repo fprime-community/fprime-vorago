@@ -21,7 +21,6 @@
 
 #include "Va416x0/Os/SeggerTerminal/RTT/RTT/SEGGER_RTT.h"
 
-#include "Os/Delegate.hpp"
 #include "SeggerConsole.hpp"
 
 namespace Va416x0Os {
@@ -36,12 +35,3 @@ Os::ConsoleHandle* SeggerConsole::getHandle() {
 }
 
 }  // namespace Va416x0Os
-
-namespace Os {
-
-ConsoleInterface* ConsoleInterface::getDelegate(ConsoleHandleStorage& aligned_new_memory,
-                                                const ConsoleInterface* to_copy) {
-    return Os::Delegate::makeDelegate<ConsoleInterface, Va416x0Os::SeggerConsole>(aligned_new_memory, to_copy);
-}
-
-}  // namespace Os

@@ -35,13 +35,13 @@ constexpr U64 APB1_NANO_SEC_PER_TICK = (1000 * 1000 * 1000) / APB1_FREQ;
 // to compare the value returned by raw_time_under_test.now() to the values returned from
 // std::chrono::system_clock::now() immediately before & after. assert_and_update_now() is used
 // to do that comparison
-void Os::Test::RawTime::assert_and_update_now(const Os::RawTime& raw_time_under_test,
+void Os::Test::RawTime::assert_and_update_now(const Os::Test::RawTimeUnderTest& raw_time_under_test,
                                               const std::chrono::system_clock::time_point& lower_time,
                                               const std::chrono::system_clock::time_point& upper_time,
                                               std::chrono::system_clock::time_point& shadow_time) {
     // Extract timespec from raw_time_under_test
-    Va416x0Os::TimerRawTimeHandle* timespec_handle =
-        static_cast<Va416x0Os::TimerRawTimeHandle*>(const_cast<Os::RawTime&>(raw_time_under_test).getHandle());
+    Va416x0Os::TimerRawTimeHandle* timespec_handle = static_cast<Va416x0Os::TimerRawTimeHandle*>(
+        const_cast<Os::Test::RawTimeUnderTest&>(raw_time_under_test).getHandle());
     auto lower_time_nano_second =
         std::chrono::duration_cast<std::chrono::nanoseconds>(lower_time.time_since_epoch()).count();
     auto upper_time_nano_second =

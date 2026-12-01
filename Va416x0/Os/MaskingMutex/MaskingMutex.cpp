@@ -19,8 +19,6 @@
 // \brief implementation for Va416x0Os::MaskingMutex
 // ======================================================================
 
-#include "Os/Delegate.hpp"
-#include "Os/Stub/ConditionVariable.hpp"
 #include "Va416x0/Mmio/Cpu/Cpu.hpp"
 
 #include "MaskingMutex.hpp"
@@ -34,7 +32,7 @@ Os::RawTime MaskingMutex::s_lastTakeTime(Os::RAWTIME_DEFAULT);
 U32 MaskingMutex::s_highWaterMarkUs = 0;
 U32 MaskingMutex::s_durationLimitUs = 0;
 
-Os::Mutex::Status MaskingMutex::take() {
+Os::MutexInterface::Status MaskingMutex::take() {
     // We enter the critical section immediately.
     U32 primask = Va416x0Mmio::Cpu::save_disable_interrupts();
 
@@ -42,7 +40,7 @@ Os::Mutex::Status MaskingMutex::take() {
     if (this->m_handle.m_mutexTaken != false) {
         Va416x0Mmio::Cpu::restore_interrupts(primask);
         // The mutex was already taken, so fail the operation.
-        return Os::Mutex::Status::ERROR_BUSY;
+        return Os::MutexInterface::Status::ERROR_BUSY;
     }
     // The mutex was not already taken.
     this->m_handle.m_mutexTaken = true;
@@ -51,32 +49,32 @@ Os::Mutex::Status MaskingMutex::take() {
         s_lastPrimask = primask;
         Os::RawTime::Status status = s_lastTakeTime.now();
         if (status != Os::RawTime::Status::OP_OK) {
-            return Os::Mutex::Status::ERROR_OTHER;
+            return Os::MutexInterface::Status::ERROR_OTHER;
         }
     } else {
         // We only need to save the outermost primask, as long as nobody improperly
         // re-enabled interrupts inside the outer critical section. This will let us check.
         if (primask != 1) {
-            return Os::Mutex::Status::ERROR_OTHER;
+            return Os::MutexInterface::Status::ERROR_OTHER;
         }
     }
     s_nestingDepth++;
 
-    return Os::Mutex::Status::OP_OK;
+    return Os::MutexInterface::Status::OP_OK;
 }
 
-Os::Mutex::Status MaskingMutex::release() {
+Os::MutexInterface::Status MaskingMutex::release() {
     // Ensure the mutex was taken.
     if (this->m_handle.m_mutexTaken != true) {
         // The mutex was not taken, so fail the operation.
-        return Os::Mutex::Status::ERROR_OTHER;
+        return Os::MutexInterface::Status::ERROR_OTHER;
     }
     // The mutex was properly taken.
     this->m_handle.m_mutexTaken = false;
 
     if (s_nestingDepth == 0) {
         // Data structures are inconsistent! It's not safe to restore interrupts.
-        return Os::Mutex::Status::ERROR_OTHER;
+        return Os::MutexInterface::Status::ERROR_OTHER;
     }
     s_nestingDepth--;
 
@@ -86,23 +84,23 @@ Os::Mutex::Status MaskingMutex::release() {
         // Make sure we restore interrupts on all paths.
         Va416x0Mmio::Cpu::restore_interrupts(s_lastPrimask);
         if (status != Os::RawTime::Status::OP_OK) {
-            return Os::Mutex::Status::ERROR_OTHER;
+            return Os::MutexInterface::Status::ERROR_OTHER;
         }
         U32 difference = 0;
         status = endTime.getDiffUsec(s_lastTakeTime, difference);
         if (status != Os::RawTime::Status::OP_OK) {
-            return Os::Mutex::Status::ERROR_OTHER;
+            return Os::MutexInterface::Status::ERROR_OTHER;
         }
         if (difference > s_highWaterMarkUs) {
             s_highWaterMarkUs = difference;
         }
         if (s_durationLimitUs != 0 && difference > s_durationLimitUs) {
             // Took too long!
-            return Os::Mutex::Status::ERROR_DEADLOCK;
+            return Os::MutexInterface::Status::ERROR_DEADLOCK;
         }
     }
 
-    return Os::Mutex::Status::OP_OK;
+    return Os::MutexInterface::Status::OP_OK;
 }
 
 void MaskingMutex::configureLimit(U32 durationLimitUs) {
@@ -118,26 +116,3 @@ Os::MutexHandle* MaskingMutex::getHandle() {
 
 }  // namespace MaskingMutex
 }  // namespace Va416x0Os
-
-namespace Os {
-
-//! \brief get a delegate for MutexInterface that intercepts calls for stub file usage
-//! \param aligned_new_memory: aligned memory to fill
-//! \param to_copy: pointer to copy-constructor input
-//! \return: pointer to delegate
-MutexInterface* MutexInterface::getDelegate(MutexHandleStorage& aligned_new_memory) {
-    return Os::Delegate::makeDelegate<MutexInterface, Va416x0Os::MaskingMutex::MaskingMutex>(aligned_new_memory);
-}
-
-// We continue to use the Stub ConditionVariable implementation, because we do not support blocking.
-
-//! \brief get a delegate for condition variable
-//! \param aligned_new_memory: aligned memory to fill
-//! \return: pointer to delegate
-ConditionVariableInterface* ConditionVariableInterface::getDelegate(
-    ConditionVariableHandleStorage& aligned_new_memory) {
-    return Os::Delegate::makeDelegate<ConditionVariableInterface, Os::Stub::Mutex::StubConditionVariable,
-                                      ConditionVariableHandleStorage>(aligned_new_memory);
-}
-
-}  // namespace Os

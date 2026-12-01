@@ -25,11 +25,15 @@ register_fprime_module(
         Os_Baremetal_OverrideNewDelete
 )
 
+# Os::Queue is selected at compile time for the whole build. Choosing this implementation places its selection
+# header in config/
 register_fprime_implementation(
         Va416x0_Os_IsrSafeQueue
     IMPLEMENTS
         Os_Queue
     INTERFACE
-    DEPENDS
-        Va416x0_Os_IsrSafeQueue_Implementation
+    CONFIGURATION_HEADERS
+        "${CMAKE_CURRENT_LIST_DIR}/selection/QueueSelection.hpp"
 )
+target_link_libraries(Va416x0_Os_IsrSafeQueue INTERFACE
+    "$<LINK_LIBRARY:WHOLE_ARCHIVE,Va416x0_Os_IsrSafeQueue_Implementation>")

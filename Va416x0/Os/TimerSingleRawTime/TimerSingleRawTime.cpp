@@ -20,11 +20,16 @@
 // ======================================================================
 
 #include "TimerSingleRawTime.hpp"
+#include "Fw/Types/Assert.hpp"
 #include "Va416x0/Mmio/ClkTree/ClkTree.hpp"
 #include "Va416x0/Mmio/Lock/Lock.hpp"
 #include "Va416x0/Mmio/SysConfig/SysConfig.hpp"
+#include "Va416x0/Mmio/Timer/Timer.hpp"
 
 namespace Va416x0Os {
+
+static_assert(TimerSingleRawTime::MAX_TIMER_VAL == Va416x0Mmio::Timer::NUM_TIMERS - 1,
+              "MAX_TIMER_VAL must be the last VA416x0 timer");
 
 // Initialize static state
 U8 TimerSingleRawTime::m_timer_num = MAX_TIMER_VAL + 1;  // Sentinel value before being configured
@@ -95,7 +100,7 @@ Os::RawTimeInterface::Status TimerSingleRawTime::now() {
     return OP_OK;
 }
 
-Os::RawTimeInterface::Status TimerSingleRawTime::getTimeInterval(const Os::RawTime& other,
+Os::RawTimeInterface::Status TimerSingleRawTime::getTimeInterval(const Os::RawTimeInterface& other,
                                                                  Fw::TimeInterval& interval) const {
     // Get total microseconds using getDiffUsec
     U32 totalUseconds;
@@ -112,10 +117,10 @@ Os::RawTimeInterface::Status TimerSingleRawTime::getTimeInterval(const Os::RawTi
     return OP_OK;
 }
 
-Os::RawTimeInterface::Status TimerSingleRawTime::getDiffUsec(const Os::RawTime& other, U32& result) const {
+Os::RawTimeInterface::Status TimerSingleRawTime::getDiffUsec(const Os::RawTimeInterface& other, U32& result) const {
     // OPTIMAL: Fast branchless subtraction with mask (VectorTable.cpp:107 pattern)
     const TimerSingleRawTimeHandle* otherHandle =
-        reinterpret_cast<const TimerSingleRawTimeHandle*>(const_cast<Os::RawTime&>(other).getHandle());
+        reinterpret_cast<const TimerSingleRawTimeHandle*>(const_cast<Os::RawTimeInterface&>(other).getHandle());
 
     // Calculate delta ticks with wraparound (mask handles 32-bit overflow)
     const U32 deltaTicks = (m_handle.m_val - otherHandle->m_val) & 0xFFFFFFFF;  // Mask 32 bits

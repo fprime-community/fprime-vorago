@@ -22,7 +22,7 @@
 #ifndef Va416x0_Os_SeggerConsole_HPP
 #define Va416x0_Os_SeggerConsole_HPP
 
-#include <Os/Console.hpp>
+#include <Os/Interfaces/ConsoleInterface.hpp>
 
 namespace Va416x0Os {
 

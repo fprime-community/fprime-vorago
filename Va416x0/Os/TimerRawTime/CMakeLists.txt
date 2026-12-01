@@ -21,7 +21,6 @@ if (FPRIME_PLATFORM STREQUAL "va416x0-baremetal")
         SOURCES
             "${CMAKE_CURRENT_LIST_DIR}/TimerRawTime.cpp"
             "${CMAKE_CURRENT_LIST_DIR}/TimerRawTimeVorago.cpp"
-            "${CMAKE_CURRENT_LIST_DIR}/DefaultRawTime.cpp"
         HEADERS
             "${CMAKE_CURRENT_LIST_DIR}/TimerRawTime.hpp"
         DEPENDS
@@ -39,27 +38,31 @@ else()
     register_fprime_module(
             Va416x0_Os_TimerRawTime_Implementation
         SOURCES
-            "${CMAKE_CURRENT_LIST_DIR}/DefaultRawTime.cpp"
             "${CMAKE_CURRENT_LIST_DIR}/TimerRawTime.cpp"
         HEADERS
             "${CMAKE_CURRENT_LIST_DIR}/TimerRawTime.hpp"
         DEPENDS
             Os
             Va416x0_Mmio_ClkTree
-            Va416x0_Os_TimerSingleRawTime
 
     )
 
 endif()
 
+# Os::RawTime is selected at compile time for the whole build. Choosing this implementation places
+# selection/RawTimeSelection.hpp at config/RawTimeSelection.hpp, which selects Va416x0Os::TimerRawTime: every
+# Os::RawTime must then be constructed on RAWTIME_DEFAULT. A build that also constructs Os::RawTime on
+# RAWTIME_TIMER_SINGLE (e.g. MainLoop's default) chooses Va416x0_Os_SelectableRawTime instead.
 register_fprime_implementation(
         Va416x0_Os_TimerRawTime
     IMPLEMENTS
         Os_RawTime
     INTERFACE
-    DEPENDS
-        Va416x0_Os_TimerRawTime_Implementation
+    CONFIGURATION_HEADERS
+        "${CMAKE_CURRENT_LIST_DIR}/selection/RawTimeSelection.hpp"
 )
+target_link_libraries(Va416x0_Os_TimerRawTime INTERFACE
+    "$<LINK_LIBRARY:WHOLE_ARCHIVE,Va416x0_Os_TimerRawTime_Implementation>")
 
 # FIXME: If the FW_DIRECT_PORT_CALLS macro is set to 1 (used by 
 # https://github.com/nasa/fpp/tree/topology-code-for-direct-port-calls), then only deployments can be built
@@ -71,6 +74,8 @@ if ((NOT DEFINED CMAKE_FW_DIRECT_PORT_CALLS) OR (NOT CMAKE_FW_DIRECT_PORT_CALLS 
     add_fprime_subdirectory("${CMAKE_CURRENT_LIST_DIR}/test/impl")
 endif()
 
+# The framework RawTime rules run on Os::RawTimeCommon<TimerRawTime>, named by the definitions below, whatever
+# Os::RawTime the build selects
 register_fprime_ut(
         TimerRawTimeTest
     SOURCES
@@ -79,11 +84,12 @@ register_fprime_ut(
         "${CMAKE_CURRENT_LIST_DIR}/test/ut/ClkTreeTestSupport.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/test/ut/CommonTests.cpp"
         "${FPRIME_FRAMEWORK_PATH}/Os/test/ut/rawtime/RawTimeRules.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/DefaultRawTime.cpp"
     DEPENDS
         STest
-        Va416x0_Os_TimerRawTime_Implementation
-    CHOOSES_IMPLEMENTATIONS
-        Va416x0_Os_TimerRawTime
-
 )
+if (TARGET TimerRawTimeTest)
+    target_compile_definitions(TimerRawTimeTest PRIVATE
+        OS_TEST_RAWTIME_HEADER="Va416x0/Os/TimerRawTime/TimerRawTime.hpp"
+        OS_TEST_RAWTIME_IMPLEMENTATION=Va416x0Os::TimerRawTime
+    )
+endif()
