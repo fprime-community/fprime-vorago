@@ -62,7 +62,7 @@ register_fprime_implementation(
         "${CMAKE_CURRENT_LIST_DIR}/selection/RawTimeSelection.hpp"
 )
 target_link_libraries(Va416x0_Os_TimerRawTime INTERFACE
-    "$<LINK_LIBRARY:WHOLE_ARCHIVE,Va416x0_Os_TimerRawTime_Implementation>")
+    "Va416x0_Os_TimerRawTime_Implementation")
 
 # FIXME: If the FW_DIRECT_PORT_CALLS macro is set to 1 (used by 
 # https://github.com/nasa/fpp/tree/topology-code-for-direct-port-calls), then only deployments can be built

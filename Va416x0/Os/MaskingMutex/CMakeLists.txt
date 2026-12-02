@@ -40,4 +40,4 @@ register_fprime_implementation(
         "${CMAKE_CURRENT_LIST_DIR}/selection/ConditionVariableSelection.hpp"
 )
 target_link_libraries(Va416x0_Os_MaskingMutex INTERFACE
-    "$<LINK_LIBRARY:WHOLE_ARCHIVE,Va416x0_Os_MaskingMutex_Implementation>")
+    "Va416x0_Os_MaskingMutex_Implementation")

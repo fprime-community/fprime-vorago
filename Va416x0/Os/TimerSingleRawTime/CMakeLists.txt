@@ -40,4 +40,4 @@ register_fprime_implementation(
         "${CMAKE_CURRENT_LIST_DIR}/selection/RawTimeSelection.hpp"
 )
 target_link_libraries(Va416x0_Os_TimerSingleRawTime INTERFACE
-    "$<LINK_LIBRARY:WHOLE_ARCHIVE,Va416x0_Os_TimerSingleRawTime_Implementation>")
+    "Va416x0_Os_TimerSingleRawTime_Implementation")

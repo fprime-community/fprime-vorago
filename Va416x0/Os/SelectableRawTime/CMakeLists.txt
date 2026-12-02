@@ -24,15 +24,9 @@ register_fprime_module(
     DEPENDS
         Os
 )
-# Linked as the implementations themselves link them: CMake rejects one library linked both with and without
-# WHOLE_ARCHIVE in a single executable
-foreach (HELD_IMPLEMENTATION IN ITEMS Va416x0_Os_TimerRawTime_Implementation Va416x0_Os_TimerSingleRawTime_Implementation)
-    target_link_libraries(Va416x0_Os_SelectableRawTime_Implementation PUBLIC
-        "$<LINK_LIBRARY:WHOLE_ARCHIVE,${HELD_IMPLEMENTATION}>")
-    # Deployments recurse FPRIME_DEPENDENCIES to find their modules: the generator expression above is not one
-    append_list_property("${HELD_IMPLEMENTATION}" TARGET Va416x0_Os_SelectableRawTime_Implementation
-        PROPERTY FPRIME_DEPENDENCIES)
-endforeach()
+# The selector holds either implementation
+fprime_target_dependencies(Va416x0_Os_SelectableRawTime_Implementation PUBLIC
+    Va416x0_Os_TimerRawTime_Implementation Va416x0_Os_TimerSingleRawTime_Implementation)
 
 # Os::RawTime is selected at compile time for the whole build. Choosing this implementation places
 # selection/RawTimeSelection.hpp at config/RawTimeSelection.hpp, which selects Va416x0Os::SelectableRawTime: each
@@ -46,7 +40,7 @@ register_fprime_implementation(
         "${CMAKE_CURRENT_LIST_DIR}/selection/RawTimeSelection.hpp"
 )
 target_link_libraries(Va416x0_Os_SelectableRawTime INTERFACE
-    "$<LINK_LIBRARY:WHOLE_ARCHIVE,Va416x0_Os_SelectableRawTime_Implementation>")
+    "Va416x0_Os_SelectableRawTime_Implementation")
 
 # The test names Os::RawTimeCommon<SelectableRawTime>, thus runs whatever Os::RawTime the build selects. It compiles
 # the TimerRawTime test support, which implements the framework RawTime rules hook for TimerRawTime
