@@ -24,7 +24,7 @@ register_fprime_module(
         "${CMAKE_CURRENT_LIST_DIR}/AtomicMutex.hpp"
         "${FPRIME_FRAMEWORK_PATH}/Os/Stub/ConditionVariable.hpp"
     DEPENDS
-        Os
+        Os_Mutex
 )
 
 # Os::Mutex is selected at compile time for the whole build. Choosing this implementation places its selection

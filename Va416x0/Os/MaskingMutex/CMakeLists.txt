@@ -24,7 +24,7 @@ register_fprime_module(
         "${CMAKE_CURRENT_LIST_DIR}/MaskingMutex.hpp"
         "${FPRIME_FRAMEWORK_PATH}/Os/Stub/ConditionVariable.hpp"
     DEPENDS
-        Os
+        Os_Mutex
         Va416x0_Mmio_Cpu
 )
 

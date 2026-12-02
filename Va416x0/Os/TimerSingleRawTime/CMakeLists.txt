@@ -22,7 +22,7 @@ register_fprime_module(
     HEADERS
         "${CMAKE_CURRENT_LIST_DIR}/TimerSingleRawTime.hpp"
     DEPENDS
-        Os
+        Os_RawTime
         Va416x0_Mmio_Timer
         Va416x0_Mmio_ClkTree
 )

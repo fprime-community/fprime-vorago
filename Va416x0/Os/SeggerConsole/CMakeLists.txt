@@ -23,7 +23,7 @@ register_fprime_module(
         "${CMAKE_CURRENT_LIST_DIR}/SeggerConsole.hpp"
     DEPENDS
         Va416x0_Os_SeggerTerminal
-        Os
+        Os_Console
         
 )
 

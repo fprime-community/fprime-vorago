@@ -24,7 +24,7 @@ if (FPRIME_PLATFORM STREQUAL "va416x0-baremetal")
         HEADERS
             "${CMAKE_CURRENT_LIST_DIR}/TimerRawTime.hpp"
         DEPENDS
-            Os
+            Os_RawTime
             Va416x0_Mmio_Amba
             Va416x0_Mmio_Lock
             Va416x0_Mmio_SysConfig
@@ -42,7 +42,7 @@ else()
         HEADERS
             "${CMAKE_CURRENT_LIST_DIR}/TimerRawTime.hpp"
         DEPENDS
-            Os
+            Os_RawTime
             Va416x0_Mmio_ClkTree
 
     )

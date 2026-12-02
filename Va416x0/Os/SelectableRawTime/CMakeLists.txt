@@ -22,7 +22,7 @@ register_fprime_module(
     HEADERS
         "${CMAKE_CURRENT_LIST_DIR}/SelectableRawTime.hpp"
     DEPENDS
-        Os
+        Os_RawTime
 )
 # The selector holds either implementation
 fprime_target_dependencies(Va416x0_Os_SelectableRawTime_Implementation PUBLIC
