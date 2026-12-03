@@ -34,6 +34,7 @@ using RawTime = Os::RawTimeCommon<Va416x0Os::SelectableRawTime>;
 using Status = Os::RawTimeInterface::Status;
 
 constexpr U32 TIMER_HZ = 50U * 1000U * 1000U;
+constexpr U32 TICKS_PER_USEC = TIMER_HZ / 1000000U;
 constexpr U8 SINGLE_TIMER = 2;
 
 // One implementation is held at a time: storage of the larger, the source, and the pointer to it
@@ -103,15 +104,15 @@ TEST_F(SelectableRawTimeTest, SingleDifference) {
     RawTime start(Os::RAWTIME_TIMER_SINGLE);
     RawTime end(Os::RAWTIME_TIMER_SINGLE);
     setSingle(start, 1000);
-    setSingle(end, 1000 + 3 * (TIMER_HZ / 1000000U));
+    setSingle(end, 1000 + 3 * TICKS_PER_USEC);
     U32 usec = 0;
     ASSERT_EQ(end.getDiffUsec(start, usec), Status::OP_OK);
     EXPECT_EQ(usec, 3U);
 
     // The single timer wraps: a later time with a smaller count is still later, which the interval path of
     // Os::RawTime over TimerRawTime would not report
-    setSingle(start, 0xFFFFFFFFU - 49U);
-    setSingle(end, 50U);
+    setSingle(start, 0xFFFFFFFFU - (TICKS_PER_USEC - 1U));
+    setSingle(end, TICKS_PER_USEC);
     ASSERT_EQ(end.getDiffUsec(start, usec), Status::OP_OK);
     EXPECT_EQ(usec, 2U);
 
@@ -126,8 +127,7 @@ TEST_F(SelectableRawTimeTest, DefaultDifference) {
     RawTime start(Os::RAWTIME_DEFAULT);
     RawTime end(Os::RAWTIME_DEFAULT);
     static_cast<Va416x0Os::TimerRawTimeHandle*>(start.getHandle())->m_val = 5000;
-    static_cast<Va416x0Os::TimerRawTimeHandle*>(end.getHandle())->m_val =
-        5000 + 2ULL * TIMER_HZ + 7 * (TIMER_HZ / 1000000U);
+    static_cast<Va416x0Os::TimerRawTimeHandle*>(end.getHandle())->m_val = 5000 + 2ULL * TIMER_HZ + 7 * TICKS_PER_USEC;
     U32 usec = 0;
     ASSERT_EQ(end.getDiffUsec(start, usec), Status::OP_OK);
     EXPECT_EQ(usec, 2000007U);
@@ -160,6 +160,18 @@ TEST_F(SelectableRawTimeTest, CopyConstruction) {
     // The copy holds its own implementation
     setSingle(single, 1U);
     EXPECT_EQ(getSingle(copy), 0x12345678U);
+}
+
+// A copy of a RAWTIME_DEFAULT time takes the source and the value
+TEST_F(SelectableRawTimeTest, DefaultCopyConstruction) {
+    RawTime defaultSource(Os::RAWTIME_DEFAULT);
+    static_cast<Va416x0Os::TimerRawTimeHandle*>(defaultSource.getHandle())->m_val = 0x123456789ABCDEF0ULL;
+    RawTime copy(defaultSource);
+    EXPECT_EQ(copy.getSource(), Os::RAWTIME_DEFAULT);
+    EXPECT_EQ(static_cast<Va416x0Os::TimerRawTimeHandle*>(copy.getHandle())->m_val, 0x123456789ABCDEF0ULL);
+    // The copy holds its own implementation
+    static_cast<Va416x0Os::TimerRawTimeHandle*>(defaultSource.getHandle())->m_val = 1U;
+    EXPECT_EQ(static_cast<Va416x0Os::TimerRawTimeHandle*>(copy.getHandle())->m_val, 0x123456789ABCDEF0ULL);
 }
 
 // Assignment takes the source and the value, including from the other source
