@@ -22,12 +22,10 @@ register_fprime_executable(
         "${CMAKE_CURRENT_LIST_DIR}/TimerRawTimeTest.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/VectorTableIsr.cpp"
     DEPENDS
-        Va416x0_Os_TimerRawTime
+        Va416x0_Os_TimerRawTime_Implementation
         Va416x0_Svc_VectorTable
         Va416x0_Mmio_SysTick
         Os_RawTime
-    CHOOSES_IMPLEMENTATIONS
-        Va416x0_Os_TimerRawTime
 )
 
 target_include_directories(${FPRIME_CURRENT_MODULE} PUBLIC

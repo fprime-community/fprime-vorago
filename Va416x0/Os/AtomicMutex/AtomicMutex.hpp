@@ -19,7 +19,7 @@
 // \brief definitions for Va416x0Os::AtomicMutex
 // ======================================================================
 
-#include "Os/Mutex.hpp"
+#include "Os/Interfaces/MutexInterface.hpp"
 
 #include <atomic>
 

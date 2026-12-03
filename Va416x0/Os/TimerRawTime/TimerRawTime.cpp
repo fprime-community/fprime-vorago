@@ -208,9 +208,10 @@ TimerRawTime::Status TimerRawTime::getTimeIntervalInternal(const TimerRawTimeHan
     return OP_OK;
 }
 
-TimerRawTime::Status TimerRawTime::getTimeInterval(const Os::RawTime& other, Fw::TimeInterval& interval) const {
+TimerRawTime::Status TimerRawTime::getTimeInterval(const Os::RawTimeInterface& other,
+                                                   Fw::TimeInterval& interval) const {
     const TimerRawTimeHandle* other_handle =
-        static_cast<TimerRawTimeHandle*>(const_cast<Os::RawTime&>(other).getHandle());
+        static_cast<TimerRawTimeHandle*>(const_cast<Os::RawTimeInterface&>(other).getHandle());
     FW_ASSERT(other_handle != nullptr, reinterpret_cast<uintptr_t>(other_handle));
     // Note: fastpath flag is used for unit testing and ignored in the OSAL layer function
     bool fastpath;

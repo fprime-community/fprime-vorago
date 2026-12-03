@@ -28,10 +28,11 @@ register_fprime_config(
         Os_Cpu_Stub
         Os_Memory_Stub
         Os_CountingSemaphore_Stub
-        # TimerRawTime::now() takes approximately 160 CPU cycles - deployments using MainLoop
-        # (or another rate group driver component which calls OsRawTime) may need to override the
-        # implementation choice (done in the deployment's CMakeLists.txt) for highly sensitive  performance tests
-        Va416x0_Os_TimerRawTime
+        # Each Os::RawTime is TimerRawTime (RAWTIME_DEFAULT) or TimerSingleRawTime (RAWTIME_TIMER_SINGLE) according to
+        # the source it is constructed on. TimerRawTime::now() takes approximately 160 CPU cycles: MainLoop therefore
+        # constructs on RAWTIME_TIMER_SINGLE by default. A project using one timer only may instead choose
+        # Va416x0_Os_TimerRawTime or Va416x0_Os_TimerSingleRawTime in its own configuration module
+        Va416x0_Os_SelectableRawTime
         Fw_StringFormat_snprintf
         Fw_StringScan_sscanf
         Fw_AssertHook_fputs

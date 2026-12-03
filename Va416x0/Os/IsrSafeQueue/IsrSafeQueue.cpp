@@ -27,8 +27,6 @@
 #include <cstring>
 #include <fprime-baremetal/Os/MemoryIdScope/MemoryIdScope.hpp>
 #include <new>
-#include "Os/Delegate.hpp"
-#include "Os/Queue.hpp"
 #include "Va416x0/Mmio/Lock/Lock.hpp"
 
 namespace Va416x0Os {
@@ -210,12 +208,3 @@ Os::QueueHandle* IsrSafeQueue::getHandle() {
 
 }  // namespace IsrSafeQueue
 }  // namespace Va416x0Os
-
-namespace Os {
-
-QueueInterface* QueueInterface::getDelegate(QueueHandleStorage& aligned_new_memory) {
-    return Os::Delegate::makeDelegate<QueueInterface, Va416x0Os::IsrSafeQueue::IsrSafeQueue, QueueHandleStorage>(
-        aligned_new_memory);
-}
-
-}  // namespace Os

@@ -19,18 +19,24 @@ register_fprime_module(
     Va416x0_Os_AtomicMutex_Implementation
     SOURCES
         "${CMAKE_CURRENT_LIST_DIR}/AtomicMutex.cpp"
+        "${FPRIME_FRAMEWORK_PATH}/Os/Stub/ConditionVariable.cpp"
     HEADERS
         "${CMAKE_CURRENT_LIST_DIR}/AtomicMutex.hpp"
+        "${FPRIME_FRAMEWORK_PATH}/Os/Stub/ConditionVariable.hpp"
     DEPENDS
-        Os
         Os_Mutex
 )
 
+# Os::Mutex is selected at compile time for the whole build. Choosing this implementation places its selection
+# headers in config/
 register_fprime_implementation(
         Va416x0_Os_AtomicMutex
     IMPLEMENTS
         Os_Mutex
     INTERFACE
-    DEPENDS
-        Va416x0_Os_AtomicMutex_Implementation
+    CONFIGURATION_HEADERS
+        "${CMAKE_CURRENT_LIST_DIR}/selection/MutexSelection.hpp"
+        "${CMAKE_CURRENT_LIST_DIR}/selection/ConditionVariableSelection.hpp"
 )
+target_link_libraries(Va416x0_Os_AtomicMutex INTERFACE
+    "Va416x0_Os_AtomicMutex_Implementation")
