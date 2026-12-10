@@ -21,8 +21,7 @@
 #ifndef Va416x0_TimerSingleRawTime_HPP
 #define Va416x0_TimerSingleRawTime_HPP
 
-#include <Os/RawTime.hpp>
-#include "Va416x0/Mmio/Timer/Timer.hpp"
+#include <Os/Interfaces/RawTimeInterface.hpp>
 
 //! High-precision RawTime implementation using a single VA416x0 timer register.
 //!
@@ -43,8 +42,10 @@ struct TimerSingleRawTimeHandle : public Os::RawTimeHandle {
 
 class TimerSingleRawTime : public Os::RawTimeInterface {
   public:
-    static constexpr U32 TIMER_RESET_VAL = 0xFFFFFFFF;                       // U32 max value.
-    static constexpr U8 MAX_TIMER_VAL = Va416x0Mmio::Timer::NUM_TIMERS - 1;  // Per VA416xx Programmers Guide
+    static constexpr U32 TIMER_RESET_VAL = 0xFFFFFFFF;  // U32 max value.
+    // Per VA416xx Programmers Guide: Va416x0Mmio::Timer::NUM_TIMERS - 1, checked in TimerSingleRawTime.cpp. This
+    // header is included by every user of Os/RawTime.hpp when selected and thus must not include autocoded headers
+    static constexpr U8 MAX_TIMER_VAL = 23;
 
     TimerSingleRawTime();
 
@@ -70,10 +71,10 @@ class TimerSingleRawTime : public Os::RawTimeInterface {
     Status now() override;
 
     //! Calculate the time interval between two timestamps
-    Status getTimeInterval(const Os::RawTime& other, Fw::TimeInterval& interval) const override;
+    Status getTimeInterval(const Os::RawTimeInterface& other, Fw::TimeInterval& interval) const override;
 
     //! Fast microsecond difference using masked subtraction (VectorTable pattern)
-    Status getDiffUsec(const Os::RawTime& other, U32& result) const override;
+    Status getDiffUsec(const Os::RawTimeInterface& other, U32& result) const override;
 
     //! Serialize the contents
     Fw::SerializeStatus serializeTo(Fw::SerialBufferBase& buffer,

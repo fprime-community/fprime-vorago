@@ -3,7 +3,6 @@
 // \brief atomic stub implementation for Va416x0Os::AtomicMutex::AtomicMutex
 // ======================================================================
 #include "AtomicMutex.hpp"
-#include "Os/Delegate.hpp"
 
 namespace Va416x0Os {
 namespace AtomicMutex {
@@ -36,15 +35,3 @@ Os::MutexHandle* AtomicMutex::getHandle() {
 }
 }  // namespace AtomicMutex
 }  // namespace Va416x0Os
-
-namespace Os {
-
-//! \brief get a delegate for MutexInterface that intercepts calls for stub file usage
-//! \param aligned_new_memory: aligned memory to fill
-//! \param to_copy: pointer to copy-constructor input
-//! \return: pointer to delegate
-MutexInterface* MutexInterface::getDelegate(MutexHandleStorage& aligned_new_memory) {
-    return Os::Delegate::makeDelegate<MutexInterface, Va416x0Os::AtomicMutex::AtomicMutex>(aligned_new_memory);
-}
-
-}  // namespace Os

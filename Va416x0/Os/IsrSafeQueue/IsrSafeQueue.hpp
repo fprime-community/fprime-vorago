@@ -18,10 +18,8 @@
 // \title Va416x0Os/IsrSafeQueue/IsrSafeQueue.hpp
 // \brief Alternative Os::Generic::PriorityQueue that does not rely on mutexes or condition variables
 // ======================================================================
-#include "Os/Condition.hpp"
 #include "Os/Generic/Types/MaxHeap.hpp"
-#include "Os/Mutex.hpp"
-#include "Os/Queue.hpp"
+#include "Os/Interfaces/QueueInterface.hpp"
 
 #ifndef Va416x0_Os_IsrSafeQueue_HPP
 #define Va416x0_Os_IsrSafeQueue_HPP

@@ -23,15 +23,19 @@ register_fprime_module(
         "${CMAKE_CURRENT_LIST_DIR}/SeggerConsole.hpp"
     DEPENDS
         Va416x0_Os_SeggerTerminal
-        Os
+        Os_Console
         
 )
 
+# Os::Console is selected at compile time for the whole build. Choosing this implementation places its selection
+# header in config/
 register_fprime_implementation(
         Va416x0_Os_SeggerConsole
     IMPLEMENTS
         Os_Console
     INTERFACE
-    DEPENDS
-        Va416x0_Os_SeggerConsole_Implementation
+    CONFIGURATION_HEADERS
+        "${CMAKE_CURRENT_LIST_DIR}/selection/ConsoleSelection.hpp"
 )
+target_link_libraries(Va416x0_Os_SeggerConsole INTERFACE
+    "Va416x0_Os_SeggerConsole_Implementation")

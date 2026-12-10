@@ -21,7 +21,7 @@
 #ifndef Va416x0_TimerRawTime_HPP
 #define Va416x0_TimerRawTime_HPP
 
-#include "Os/RawTime.hpp"
+#include "Os/Interfaces/RawTimeInterface.hpp"
 
 //! Implement F Prime Os/RawTime interface using two Va416x0 timers
 //! cascaded to form a single 64-bit timer. Using 64-bits for this
@@ -110,7 +110,7 @@ class TimerRawTime : public Os::RawTimeInterface {
     //!
     //! This function calculates the time interval between the current raw time and another
     //! specified raw time. The result is stored in the provided (output) interval object.
-    Status getTimeInterval(const Os::RawTime& other, Fw::TimeInterval& interval) const override;
+    Status getTimeInterval(const Os::RawTimeInterface& other, Fw::TimeInterval& interval) const override;
 
     //! Serialize the contents of the RawTimeInterface object into a buffer.
     //!

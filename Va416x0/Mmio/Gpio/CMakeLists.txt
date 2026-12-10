@@ -39,6 +39,7 @@ register_fprime_library(
         ${GPIO_HEADERS}
     DEPENDS
         Fw_Types
+        Os_Mutex
         Va416x0_Mmio_Amba
         Va416x0_Mmio_Ebi
         Va416x0_Mmio_SysConfig
