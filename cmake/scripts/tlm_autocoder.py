@@ -267,8 +267,11 @@ def create_lookup_table(channels: dict[int, list[ChTemplate]]) -> list[dict]:
 
 
 def main(args: argparse.Namespace):
-    dictionary = Dictionaries()
-    dictionary.load_dictionaries(str(args.dictionary_path), None, None)
+    # Load the dictionary's types and constants into the ConfigManager, not just the dictionary:
+    # get_type_size() reads FwSizeStoreType from the ConfigManager to size string channels, and
+    # without this it keeps the GDS default (U16) whatever the project configures, so string
+    # channels would be sized too small whenever FwSizeStoreType is wider than that
+    dictionary = Dictionaries.load_dictionaries_into_config(str(args.dictionary_path))
 
     # Check if TlmGdsChan constants are found in the dictionary. If they are not, just generate a
     # stub file and bail out
