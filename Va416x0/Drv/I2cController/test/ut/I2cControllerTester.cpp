@@ -47,6 +47,19 @@ bool succeed_status_idle;
 bool fail_status_write_error_mask;
 bool i2c_is_idle = false;
 U32 status_read_count = 0;
+bool stop_releases_bus = false;
+bool cancel_returns_to_idle = false;
+U32 cancel_write_count = 0;
+U32 stop_write_count = 0;
+
+// The mock state above is global, so each test that depends on the recovery behavior of the mock starts from here
+static void resetRecoveryMock() {
+    stop_releases_bus = false;
+    cancel_returns_to_idle = false;
+    status_read_count = 0;
+    cancel_write_count = 0;
+    stop_write_count = 0;
+}
 
 void I2cControllerTester ::nominalI2c() {
     i2c_is_idle = true;
@@ -155,27 +168,119 @@ void I2cControllerTester ::busBusyI2c() {
     U8 write_byte[] = {expectedWrite};
     Fw::Buffer writeBuf(write_byte, 1);
 
-    // Busy bus: each transaction should read STATUS and fail
+    // Busy bus that recovery cannot release: each transaction should attempt a STOP (the controller is IDLE, so no
+    // CANCEL is needed), read STATUS more than once while waiting for the bus to be released, and then fail
+    resetRecoveryMock();
     i2c_is_idle = false;
-    status_read_count = 0;
     ASSERT_EQ(this->invoke_to_write(0, devAddr, writeBuf), Drv::I2cStatus::I2C_WRITE_ERR);
-    ASSERT_EQ(status_read_count, 1);
-    status_read_count = 0;
+    ASSERT_GT(status_read_count, 1);
+    ASSERT_EQ(stop_write_count, 1);
+    ASSERT_EQ(cancel_write_count, 0);
+    resetRecoveryMock();
     ASSERT_EQ(this->invoke_to_read(0, devAddr, readBuf), Drv::I2cStatus::I2C_READ_ERR);
-    ASSERT_EQ(status_read_count, 1);
-    status_read_count = 0;
+    ASSERT_GT(status_read_count, 1);
+    ASSERT_EQ(stop_write_count, 1);
+    ASSERT_EQ(cancel_write_count, 0);
+    resetRecoveryMock();
     ASSERT_EQ(this->invoke_to_writeRead(0, devAddr, writeBuf, readBuf), Drv::I2cStatus::I2C_WRITE_ERR);
-    ASSERT_EQ(status_read_count, 1);
+    ASSERT_GT(status_read_count, 1);
+    ASSERT_EQ(stop_write_count, 1);
+    ASSERT_EQ(cancel_write_count, 0);
 
-    // Idle bus: reading and writing should proceed with idle bus
+    // Idle bus: reading and writing should proceed with idle bus, without any recovery
+    resetRecoveryMock();
     i2c_is_idle = true;
-    status_read_count = 0;
     ASSERT_EQ(this->invoke_to_write(0, devAddr, writeBuf), Drv::I2cStatus::I2C_OK);
     ASSERT_GE(status_read_count, 1);
     status_read_count = 0;
     ASSERT_EQ(this->invoke_to_read(0, devAddr, readBuf), Drv::I2cStatus::I2C_OK);
     ASSERT_GE(status_read_count, 1);
     ASSERT_EQ(readBuf.getData()[0], expectedRead);
+    ASSERT_EQ(stop_write_count, 0);
+    ASSERT_EQ(cancel_write_count, 0);
+}
+
+void I2cControllerTester ::busRecoveryI2c() {
+    fail_status_write_error_mask = false;
+    U32 devAddr = 48;
+    i2cAddr = I2C0_ADDRESS;
+    component.configure(Va416x0Mmio::I2C0, Va416x0Mmio::I2c::STD_100K, Va416x0Mmio::I2c::RECOMMENDED, true,
+                        Va416x0Drv::TXFEMD_STALL, Va416x0Drv::RXFFMD_STALL, false, false);
+
+    expectedRead = 10;
+    readSize = 1;
+    U8 read_byte[] = {0};
+    Fw::Buffer readBuf(read_byte, readSize);
+    expectedWrite = 25;
+    U8 write_byte[] = {expectedWrite};
+    Fw::Buffer writeBuf(write_byte, 1);
+
+    // The bus is held but the controller is IDLE: only a STOP is needed, after which the transaction proceeds
+    resetRecoveryMock();
+    succeed_status_idle = true;
+    i2c_is_idle = false;
+    stop_releases_bus = true;
+    ASSERT_EQ(this->invoke_to_write(0, devAddr, writeBuf), Drv::I2cStatus::I2C_OK);
+    ASSERT_EQ(stop_write_count, 1);
+    ASSERT_EQ(cancel_write_count, 0);
+
+    // The controller is mid-transaction (neither IDLE nor WAITING) and the bus is held: a CANCEL returns the
+    // controller to IDLE, then a STOP releases the bus, after which the transaction proceeds
+    resetRecoveryMock();
+    succeed_status_idle = false;
+    i2c_is_idle = false;
+    cancel_returns_to_idle = true;
+    stop_releases_bus = true;
+    ASSERT_EQ(this->invoke_to_read(0, devAddr, readBuf), Drv::I2cStatus::I2C_OK);
+    ASSERT_EQ(cancel_write_count, 1);
+    ASSERT_EQ(stop_write_count, 1);
+    ASSERT_EQ(readBuf.getData()[0], expectedRead);
+
+    // A polling timeout (the controller never reports IDLE) takes the CANCEL path, and the transaction fails
+    resetRecoveryMock();
+    succeed_status_idle = false;
+    i2c_is_idle = true;
+    ASSERT_EQ(this->invoke_to_write(0, devAddr, writeBuf), Drv::I2cStatus::I2C_WRITE_ERR);
+    ASSERT_EQ(cancel_write_count, 1);
+    ASSERT_EQ(stop_write_count, 0);
+    resetRecoveryMock();
+    ASSERT_EQ(this->invoke_to_read(0, devAddr, readBuf), Drv::I2cStatus::I2C_READ_ERR);
+    ASSERT_EQ(cancel_write_count, 1);
+    ASSERT_EQ(stop_write_count, 0);
+}
+
+void I2cControllerTester ::failedWriteWithoutStopReleasesBusI2c() {
+    fail_status_write_error_mask = true;
+    succeed_status_idle = true;
+    i2c_is_idle = true;
+    U32 devAddr = 48;
+    i2cAddr = I2C0_ADDRESS;
+    component.configure(Va416x0Mmio::I2C0, Va416x0Mmio::I2c::STD_100K, Va416x0Mmio::I2c::RECOMMENDED, true,
+                        Va416x0Drv::TXFEMD_STALL, Va416x0Drv::RXFFMD_STALL, false, false);
+
+    expectedRead = 10;
+    readSize = 1;
+    U8 read_byte[] = {0};
+    Fw::Buffer readBuf(read_byte, readSize);
+    expectedWrite = 25;
+    U8 write_byte[] = {expectedWrite};
+    Fw::Buffer writeBuf(write_byte, 1);
+
+    // The write half of a write-read sends a START without a STOP, so the controller owns the bus when it fails.
+    // The error path must release the bus with a STOP (the controller is IDLE, so no CANCEL is needed)
+    resetRecoveryMock();
+    stop_releases_bus = true;
+    ASSERT_EQ(this->invoke_to_writeRead(0, devAddr, writeBuf, readBuf), Drv::I2cStatus::I2C_WRITE_ERR);
+    ASSERT_EQ(stop_write_count, 1);
+    ASSERT_EQ(cancel_write_count, 0);
+    ASSERT_TRUE(i2c_is_idle);
+
+    // The next transaction proceeds with no further recovery
+    fail_status_write_error_mask = false;
+    resetRecoveryMock();
+    ASSERT_EQ(this->invoke_to_write(0, devAddr, writeBuf), Drv::I2cStatus::I2C_OK);
+    ASSERT_EQ(stop_write_count, 0);
+    ASSERT_EQ(cancel_write_count, 0);
 }
 
 }  // namespace Va416x0Drv
@@ -218,6 +323,23 @@ U32 read_u32(U32 bus_address) {
 void write_u32(U32 bus_address, U32 value) {
     if (bus_address == Va416x0Drv::i2cAddr + Va416x0Mmio::I2c::DATA) {
         ASSERT_EQ(value, Va416x0Drv::expectedWrite);
+    } else if (bus_address == Va416x0Drv::i2cAddr + Va416x0Mmio::I2c::CMD) {
+        if (value == Va416x0Mmio::I2c::CMD_CANCEL) {
+            Va416x0Drv::cancel_write_count++;
+            if (Va416x0Drv::cancel_returns_to_idle) {
+                Va416x0Drv::succeed_status_idle = true;
+            }
+        } else if (value == Va416x0Mmio::I2c::CMD_STOP) {
+            Va416x0Drv::stop_write_count++;
+            if (Va416x0Drv::stop_releases_bus) {
+                Va416x0Drv::i2c_is_idle = true;
+            }
+        } else if (value == Va416x0Mmio::I2c::CMD_START) {
+            // A START without a STOP leaves the controller owning the bus
+            Va416x0Drv::i2c_is_idle = false;
+        } else if (value == (Va416x0Mmio::I2c::CMD_START | Va416x0Mmio::I2c::CMD_STOP)) {
+            Va416x0Drv::i2c_is_idle = true;
+        }
     }
 }
 
