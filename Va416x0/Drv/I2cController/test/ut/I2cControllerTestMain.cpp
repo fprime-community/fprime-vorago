@@ -36,6 +36,16 @@ TEST(Nominal, busBusyI2c) {
     tester.busBusyI2c();
 }
 
+TEST(Nominal, busRecoveryI2c) {
+    Va416x0Drv::I2cControllerTester tester;
+    tester.busRecoveryI2c();
+}
+
+TEST(Nominal, failedWriteWithoutStopReleasesBusI2c) {
+    Va416x0Drv::I2cControllerTester tester;
+    tester.failedWriteWithoutStopReleasesBusI2c();
+}
+
 int main(int argc, char** argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();

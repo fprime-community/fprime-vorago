@@ -35,8 +35,28 @@ I2cController ::I2cController(const char* const compName) : I2cControllerCompone
 I2cController ::~I2cController() {}
 
 // FIXME what should this value be officially?
-static constexpr U32 polling_timeout_max =
+static constexpr U32 POLLING_TIMEOUT_MAX =
     50000;  // 7200 clock cycles per 2 byte transaction * 2 (for write/read behavior) + lots of pad
+
+// Maximum polls while waiting for CANCEL/STOP to return the controller or bus to idle during error recovery
+// Timeout derived from testbed observations: about 10 STATUS polls were needed for CANCEL/STOP to take effect with a
+// 400 kHz I2C clock and a 40 MHz APB1 clock. The timeout is an order of magnitude greater than that typical count.
+static constexpr U32 RECOVERY_TIMEOUT_MAX = 100;
+
+// Write a command, then poll STATUS until the given status bit is set or RECOVERY_TIMEOUT_MAX polls have been made.
+// Returns the last STATUS value read.
+static U32 commandAndWaitForStatus(Va416x0Mmio::I2c i2c_p, U32 command, U32 status_bit) {
+    i2c_p.write_cmd(command);
+    // Ensure CMD is written before starting to poll status
+    Va416x0Mmio::Amba::memory_barrier();
+    U32 timeout_counter = 0;
+    U32 status;
+    do {
+        status = i2c_p.read_status();
+        timeout_counter++;
+    } while ((status & status_bit) == 0 && timeout_counter < RECOVERY_TIMEOUT_MAX);
+    return status;
+}
 
 static constexpr U32 calculate_ctrl(bool enable,
                                     I2cCtrlEnums txfemd,
@@ -85,11 +105,43 @@ void I2cController ::configure(Va416x0Mmio::I2c i2c_peripheral,
     i2c_peripheral.configure_io_filters(i2c_filter_setting, i2c_apb1_freq);
 }
 
-//! Check if the I2C bus is currently busy or not.
-bool I2cController ::bus_is_busy() {
+//! Check that the I2C bus is idle, recovering it if it is not (e.g. from a previous failed transaction).
+//! Returns true if the bus is idle.
+bool I2cController ::ensureBusIdle_helper() {
     FW_ASSERT(m_i2c_peripheral != Va416x0Types::ABSENT);
     Va416x0Mmio::I2c i2c_p = m_i2c_peripheral.value();
-    return (i2c_p.read_status() & Va416x0Mmio::I2c::STATUS_I2CIDLE) != Va416x0Mmio::I2c::STATUS_I2CIDLE;
+
+    // Common case: a single status read shows that the bus is idle
+    const U32 status = i2c_p.read_status();
+    if ((status & Va416x0Mmio::I2c::STATUS_I2CIDLE) != 0) {
+        return true;
+    }
+    return this->recoverBus_helper(status);
+}
+
+//! Return the controller and bus to idle after a failed transaction, per the VA416xx Programmer's Guide
+//! (section 13.2.1): cancel any transaction still in progress, send a STOP if the controller still owns the bus, and
+//! clear the FIFOs. Takes the most recently read status value, and returns true if the bus is idle afterward.
+bool I2cController ::recoverBus_helper(U32 status) {
+    FW_ASSERT(m_i2c_peripheral != Va416x0Types::ABSENT);
+    Va416x0Mmio::I2c i2c_p = m_i2c_peripheral.value();
+
+    // If the controller is still mid-transaction (e.g. after a polling timeout), abort it. A controller that is
+    // WAITING has finished its transaction and is only holding the bus, so it needs the STOP below, not a CANCEL.
+    if ((status & (Va416x0Mmio::I2c::STATUS_IDLE | Va416x0Mmio::I2c::STATUS_WAITING)) == 0) {
+        status = commandAndWaitForStatus(i2c_p, Va416x0Mmio::I2c::CMD_CANCEL, Va416x0Mmio::I2c::STATUS_IDLE);
+    }
+
+    // If the bus has not been released (e.g. a write without STOP failed after the START was sent), the controller
+    // is still the bus owner. A STOP by itself releases the bus.
+    if ((status & Va416x0Mmio::I2c::STATUS_I2CIDLE) == 0) {
+        status = commandAndWaitForStatus(i2c_p, Va416x0Mmio::I2c::CMD_STOP, Va416x0Mmio::I2c::STATUS_I2CIDLE);
+    }
+
+    // FIFOs must be reset by software after an abnormal completion or a CANCEL
+    i2c_p.write_fifo_clr(Va416x0Mmio::I2c::FIFO_CLR_RXFIFO | Va416x0Mmio::I2c::FIFO_CLR_TXFIFO);
+
+    return (status & Va416x0Mmio::I2c::STATUS_I2CIDLE) != 0;
 }
 
 // ----------------------------------------------------------------------
@@ -103,8 +155,8 @@ Drv::I2cStatus I2cController ::read_helper(U32 addr,                //!< I2C sub
     FW_ASSERT(m_i2c_peripheral != Va416x0Types::ABSENT);
     Va416x0Mmio::I2c i2c_p = m_i2c_peripheral.value();
 
-    // Check that the bus is idle
-    if (checkBusIdle && this->bus_is_busy()) {
+    // Check that the bus is idle (recovering it if possible)
+    if (checkBusIdle && !this->ensureBusIdle_helper()) {
         return Drv::I2cStatus::I2C_READ_ERR;
     }
 
@@ -133,15 +185,14 @@ Drv::I2cStatus I2cController ::read_helper(U32 addr,                //!< I2C sub
     do {
         read_status = i2c_p.read_status();
         polling_timeout_counter++;
-    } while ((read_status & Va416x0Mmio::I2c::STATUS_IDLE) == 0 && polling_timeout_counter < polling_timeout_max);
+    } while ((read_status & Va416x0Mmio::I2c::STATUS_IDLE) == 0 && polling_timeout_counter < POLLING_TIMEOUT_MAX);
 
     // Check read status for errors, check that polling timeout was not reached, check that rxcount
-    // matches expected bytes read, clear FIFO and return if any fail
-    // FIXME Revisit the fault response for this error case beyond simply clearing the FIFO, i.e. should there be some
-    // sort of reset of the I2C peripheral when this occurs?
-    if ((read_status & Va416x0Mmio::I2c::STATUS_READ_ERROR_MASK) || (polling_timeout_counter >= polling_timeout_max) ||
+    // matches expected bytes read, attempt to recover the bus and return if any fail
+    if ((read_status & Va416x0Mmio::I2c::STATUS_READ_ERROR_MASK) || (polling_timeout_counter >= POLLING_TIMEOUT_MAX) ||
         (num_bytes_to_read != i2c_p.read_rxcount())) {
-        i2c_p.write_fifo_clr(Va416x0Mmio::I2c::FIFO_CLR_RXFIFO);
+        // The transaction has already failed, so whether recovery succeeds does not change the returned status
+        (void)this->recoverBus_helper(read_status);
         return Drv::I2cStatus::I2C_READ_ERR;
     }
 
@@ -170,8 +221,8 @@ Drv::I2cStatus I2cController ::write_helper(U32 addr,               //!< I2C sub
     FW_ASSERT(m_i2c_peripheral != Va416x0Types::ABSENT);
     Va416x0Mmio::I2c i2c_p = m_i2c_peripheral.value();
 
-    // Check that the bus is idle
-    if (this->bus_is_busy()) {
+    // Check that the bus is idle (recovering it if possible)
+    if (!this->ensureBusIdle_helper()) {
         return Drv::I2cStatus::I2C_WRITE_ERR;
     }
 
@@ -212,21 +263,20 @@ Drv::I2cStatus I2cController ::write_helper(U32 addr,               //!< I2C sub
             write_status = i2c_p.read_status();
             polling_timeout_counter++;
         } while ((write_status & Va416x0Mmio::I2c::STATUS_IDLE) == 0 &&
-                 (polling_timeout_counter < polling_timeout_max));
+                 (polling_timeout_counter < POLLING_TIMEOUT_MAX));
     } else {
         do {
             write_status = i2c_p.read_status();
             polling_timeout_counter++;
         } while ((write_status & (Va416x0Mmio::I2c::STATUS_WAITING | Va416x0Mmio::I2c::STATUS_IDLE)) == 0 &&
-                 (polling_timeout_counter < polling_timeout_max));
+                 (polling_timeout_counter < POLLING_TIMEOUT_MAX));
     }
 
-    // Check for status errors, clear Tx FIFO is present and return error status
-    // FIXME Revisit the fault response for this error case beyond simply clearing the FIFO, i.e. should there be some
-    // sort of reset of the I2C peripheral when this occurs?
+    // Check for status errors; on error, attempt to recover the bus and return error status
     if ((write_status & Va416x0Mmio::I2c::STATUS_WRITE_ERROR_MASK) ||
-        (polling_timeout_counter >= polling_timeout_max)) {
-        i2c_p.write_fifo_clr(Va416x0Mmio::I2c::FIFO_CLR_TXFIFO);
+        (polling_timeout_counter >= POLLING_TIMEOUT_MAX)) {
+        // The transaction has already failed, so whether recovery succeeds does not change the returned status
+        (void)this->recoverBus_helper(write_status);
         return Drv::I2cStatus::I2C_WRITE_ERR;
     }
 

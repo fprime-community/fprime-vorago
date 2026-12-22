@@ -35,6 +35,14 @@ extern bool succeed_status_idle;
 extern bool fail_status_write_error_mask;
 extern bool i2c_is_idle;
 extern U32 status_read_count;
+//! Whether writing CMD_STOP by itself makes the mocked bus idle
+extern bool stop_releases_bus;
+//! Whether writing CMD_CANCEL makes the mocked controller report IDLE
+extern bool cancel_returns_to_idle;
+//! Number of times that CMD_CANCEL by itself was written to the mocked CMD register
+extern U32 cancel_write_count;
+//! Number of times that CMD_STOP by itself was written to the mocked CMD register
+extern U32 stop_write_count;
 
 class I2cControllerTester final : public I2cControllerGTestBase {
   public:
@@ -73,6 +81,10 @@ class I2cControllerTester final : public I2cControllerGTestBase {
     void offNominalI2c();
 
     void busBusyI2c();
+
+    void busRecoveryI2c();
+
+    void failedWriteWithoutStopReleasesBusI2c();
 
   private:
     // ----------------------------------------------------------------------
