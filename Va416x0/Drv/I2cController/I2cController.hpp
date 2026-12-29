@@ -63,8 +63,12 @@ class I2cController : public I2cControllerComponentBase {
   private:
     Va416x0Types::Optional<Va416x0Mmio::I2c> m_i2c_peripheral;
 
-    //! Check once whether the I2C bus is busy (STATUS_I2CIDLE is clear)
-    bool bus_is_busy();
+    //! Check whether the I2C bus is idle (STATUS_I2CIDLE is set), recovering it if not; returns true if idle
+    bool ensureBusIdle_helper();
+
+    //! Cancel any transaction still in progress, release the bus if the controller still owns it, and clear the FIFOs
+    //! after a failed transaction, given the most recently read STATUS value; returns true if the bus is idle afterward
+    bool recoverBus_helper(U32 status);
 
     // ----------------------------------------------------------------------
     // Helper functions for read-write handlers
