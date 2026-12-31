@@ -212,8 +212,6 @@ function(register_with_bsp TARGET_NAME)
     )
 
     set(OUT_BASE "$<TARGET_FILE_DIR:${TARGET_NAME}>/$<TARGET_FILE_BASE_NAME:${TARGET_NAME}>")
-    set(OUT_BIN "${FPRIME_INSTALL_DEST}/${TOOLCHAIN_NAME}/${TARGET_NAME}/bin/")
-    file(MAKE_DIRECTORY "${OUT_BIN}")
     # Differentiate the elf from hex format
     set_target_properties("${TARGET_NAME}" PROPERTIES SUFFIX ".elf")
     # Rebuild if linker script changed
@@ -253,15 +251,16 @@ function(register_with_bsp TARGET_NAME)
     target_link_options("${TARGET_NAME}" PRIVATE "${BUILD_INFO_AC_OBJ}")
     # Do a few post-build steps that are not built in
     add_custom_command("TARGET" "${TARGET_NAME}" POST_BUILD
-        # Copy the map file into the build-artifacts directory
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${OUT_BASE}.map" "${OUT_BIN}"
         # Objdump the ELF file
         COMMAND arm-none-eabi-objdump -xD --visualize-jumps "$<TARGET_FILE:${TARGET_NAME}>"
             >"${OUT_BASE}.objdump"
             DEPENDS "$<TARGET_FILE:${TARGET_NAME}>"
-        # Copy the dump into the build-artifacts directory
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${OUT_BASE}.objdump" "${OUT_BIN}"
     )
+    # The files to install into <toolchain>/<target>/bin once all of the post-build steps have produced them. They
+    # are installed as install component <target>_bsp with fprime's install wrapper (see fprime's
+    # cmake/target/fprime_install.cmake), which honors DESTDIR and otherwise installs into FPRIME_INSTALL_DEST.
+    # The wrapper runs as a POST_BUILD command, so it must be added after the commands that produce the files.
+    set(BSP_INSTALL_FILES "${OUT_BASE}.map" "${OUT_BASE}.objdump")
 
     if (VA416X0_VERIFY_NO_STRB)
         # Define the default set of STRB whitelist
@@ -299,11 +298,21 @@ function(register_with_bsp TARGET_NAME)
     # If the application is to be used without a bootloader, simply make the binary and hex and return
     if (NOT BSP_BOOTLOADER)
         add_custom_command(TARGET "${TARGET_NAME}" POST_BUILD
-            # Create the bin and hex formats for flash loader, and copy them and the ELF into the build-artifacts directory
+            # Create the bin and hex formats for flash loader
             COMMAND arm-none-eabi-objcopy -O binary "$<TARGET_FILE:${TARGET_NAME}>" "${OUT_BASE}.bin"
             COMMAND arm-none-eabi-objcopy -O ihex "$<TARGET_FILE:${TARGET_NAME}>" "${OUT_BASE}.hex"
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-                "${OUT_BASE}.bin" "${OUT_BASE}.hex" "$<TARGET_FILE:${TARGET_NAME}>" "${OUT_BIN}"
+        )
+        # Install the bin and hex formats and the ELF alongside the map and objdump
+        install(FILES ${BSP_INSTALL_FILES} "${OUT_BASE}.bin" "${OUT_BASE}.hex" "$<TARGET_FILE:${TARGET_NAME}>"
+            DESTINATION "${TOOLCHAIN_NAME}/${TARGET_NAME}/bin"
+            COMPONENT "${TARGET_NAME}_bsp"
+        )
+        add_custom_command(TARGET "${TARGET_NAME}" POST_BUILD
+            COMMAND "${CMAKE_COMMAND}"
+                -DCMAKE_INSTALL_COMPONENT=${TARGET_NAME}_bsp
+                -DFPRIME_INSTALL_DEST=${FPRIME_INSTALL_DEST}
+                -DFPRIME_BUILD_DIR=${CMAKE_BINARY_DIR}
+                -P ${FPRIME_FRAMEWORK_PATH}/cmake/target/fprime_install.cmake
         )
         return()
     endif()
@@ -331,12 +340,23 @@ function(register_with_bsp TARGET_NAME)
                 "$<TARGET_FILE_DIR:${BOOTLOADER_TARGET}>/$<TARGET_FILE_BASE_NAME:${BOOTLOADER_TARGET}>.bin"
                 "${APP_BIN}" "${COMBINED_BASE}.bin"
             COMMAND arm-none-eabi-objcopy -I binary -O ihex "${COMBINED_BASE}.bin" "${COMBINED_BASE}.hex"
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-                "${COMBINED_BASE}.bin" "${COMBINED_BASE}.hex" "${APP_ELF}" "${OUT_BIN}"
         )
+        list(APPEND BSP_INSTALL_FILES "${COMBINED_BASE}.bin" "${COMBINED_BASE}.hex")
     endforeach()
     # Remove the temp stand alone application binary
     add_custom_command(TARGET "${TARGET_NAME}" POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E rm -f "${APP_BIN}"
+    )
+    # Install the combined images and the (optionally stamped) application ELF alongside the map and objdump
+    install(FILES ${BSP_INSTALL_FILES} "${APP_ELF}"
+        DESTINATION "${TOOLCHAIN_NAME}/${TARGET_NAME}/bin"
+        COMPONENT "${TARGET_NAME}_bsp"
+    )
+    add_custom_command(TARGET "${TARGET_NAME}" POST_BUILD
+        COMMAND "${CMAKE_COMMAND}"
+            -DCMAKE_INSTALL_COMPONENT=${TARGET_NAME}_bsp
+            -DFPRIME_INSTALL_DEST=${FPRIME_INSTALL_DEST}
+            -DFPRIME_BUILD_DIR=${CMAKE_BINARY_DIR}
+            -P ${FPRIME_FRAMEWORK_PATH}/cmake/target/fprime_install.cmake
     )
 endfunction()

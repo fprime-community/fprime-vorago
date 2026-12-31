@@ -16,6 +16,10 @@ See [fprime-vorago-reference][5] for an example of a simple application using th
 
  [5]: https://github.com/fprime-community/fprime-vorago-reference/
 
+## Build Artifact Installation
+
+`register_with_bsp` installs its artifacts (ELF, map, objdump, bin, hex, and any combined bootloader images) using F Prime's install wrapper (`cmake/target/fprime_install.cmake`), the same mechanism F Prime uses for its own artifacts and follows any `DESTDIR` specifications.
+
 ## Development Container
 
 This project relies on [a Clang/LLVM ARM Toolchain specialized for the VA41630][4];
